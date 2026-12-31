@@ -7,6 +7,8 @@ next-env.d.ts
 public/fonts/*
 !public/fonts/NotoSansDevanagari-Regular.ttf
 !public/fonts/NotoSansDevanagari-Bold.ttf
+public/models/*.gz
+public/wasm/*.wasm
 src-tauri/target
 .vercel
 .env*.local

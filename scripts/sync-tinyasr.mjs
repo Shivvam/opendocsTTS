@@ -128,9 +128,12 @@ async function main() {
     if (fs.existsSync(stalePath)) fs.unlinkSync(stalePath);
   }
 
-  // 1. Download WASM binaries.
+  // 1. Download WASM binaries (skip if already present).
   for (const name of WASM_FILES) {
-    await downloadFile(`web/${name}`, path.join(WASM_DIR, name));
+    const dest = path.join(WASM_DIR, name);
+    if (!fs.existsSync(dest)) {
+      await downloadFile(`web/${name}`, dest);
+    }
   }
 
   // 2. Download required + default (or all) model packs and record checksums.

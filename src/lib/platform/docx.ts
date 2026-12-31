@@ -176,8 +176,3 @@ export async function saveBytesViaPicker(
   triggerDownload(new Blob([bytes], { type: mimeType }), filename);
   return true;
 }
-
-export function exportPlainText(text: string, title: string): void {
-  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
-  triggerDownload(blob, sanitizeFileName(title, 'txt'));
-}

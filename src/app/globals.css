@@ -685,9 +685,34 @@ textarea {
   color: var(--text);
 }
 
+.landing-intro {
+  max-width: 620px;
+  margin-bottom: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.landing-brand {
+  margin: 0;
+  font-size: clamp(1.85rem, 3.6vw, 2.45rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.landing-description {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.98rem;
+  line-height: 1.55;
+  max-width: 60ch;
+}
+
 .landing-title {
   margin: 0;
-  font-size: clamp(1.6rem, 3vw, 2.15rem);
+  font-size: clamp(1.35rem, 2.5vw, 1.75rem);
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -1437,8 +1462,30 @@ td {
   .banner,
   .partial-preview,
   .drawer,
-  .modal-backdrop {
+  .modal-backdrop,
+  .docx-editor-shell__title,
+  .docx-editor-shell__toolbar,
+  .docx-menubar,
+  .docx-toolbar,
+  .docx-editor-ruler-row,
+  .docx-nav,
+  .docx-editor-shell__page-indicator-chip,
+  .docx-context-bar {
     display: none !important;
+  }
+
+  .editor-shell,
+  .editor-main.docx-main,
+  .docx-host,
+  .docx-host > .docx-editor,
+  .docx-editor-shell,
+  .docx-editor__scroll-container,
+  .docx-editor-scroll {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: #fff !important;
   }
 
   .editor-main {

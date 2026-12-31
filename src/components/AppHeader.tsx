@@ -13,6 +13,13 @@ export function AppHeader() {
         <Link href="/download">Desktop</Link>
         <Link href="/privacy">Privacy</Link>
         <Link href="/licenses">Licenses</Link>
+        <a
+          href="https://github.com/Shivvam/opendocsTTS"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          GitHub
+        </a>
       </nav>
     </header>
   );

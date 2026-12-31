@@ -2,7 +2,7 @@
  * - Precaches core app shell for offline use after one visit.
  * - Updates activate ONLY after the user accepts (SKIP_WAITING message).
  */
-const SHELL_CACHE = 'opendoctts-shell-v2';
+const SHELL_CACHE = 'opendoctts-shell-v3';
 const SHELL_ASSETS = [
   '/',
   '/about/',

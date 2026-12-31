@@ -14,8 +14,19 @@ export default function DownloadPage() {
         <h1>How to Install OpenDocTTS</h1>
         <p>
           OpenDocTTS is an offline-first static web app. You can install it as a standalone app in
-          your browser, run it locally from source, or deploy it to Vercel. Native Tauri 2 desktop
-          installers (Windows, macOS, Linux) are planned for Phase 3.
+          your browser, run it locally from source, or deploy it to Vercel. Self-contained Tauri 2
+          desktop installers can be built for Windows, macOS, and Linux via GitHub Actions.
+        </p>
+        <p style={{ marginTop: '0.75rem' }}>
+          <a
+            href="https://github.com/Shivvam/opendocsTTS"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn"
+            style={{ textDecoration: 'none' }}
+          >
+            View source on GitHub
+          </a>
         </p>
 
         <div className="card">
@@ -50,9 +61,21 @@ export default function DownloadPage() {
 
         <div className="card">
           <h2>2. Run locally from source</h2>
-          <p>Requires Node.js 20 or newer and npm.</p>
+          <p>
+            Clone the repository from{' '}
+            <a
+              href="https://github.com/Shivvam/opendocsTTS"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              github.com/Shivvam/opendocsTTS
+            </a>{' '}
+            (requires Node.js 20 or newer and npm).
+          </p>
           <pre className="code-block">
-            <code>{`npm install
+            <code>{`git clone https://github.com/Shivvam/opendocsTTS.git
+cd opendocsTTS
+npm install
 npm run build
 npm run serve`}</code>
           </pre>

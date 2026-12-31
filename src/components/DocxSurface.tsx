@@ -1,6 +1,6 @@
 'use client';
 
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, type ReactNode } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, type ReactNode } from 'react';
 import {
   defineFontResolver,
   DocxEditor,
@@ -14,6 +14,7 @@ import type {
 } from '@docx-editor.dev/core/contracts/editor';
 import '@docx-editor.dev/react/styles.css';
 import { packagedFonts } from '@docx-editor.dev/fonts';
+import { convertDocxToMarkdown } from '../lib/export/markdown';
 import type { ThemeMode } from '../lib/platform/types';
 
 export interface DocxSurfaceHandle {
@@ -212,6 +213,62 @@ export const DocxSurface = forwardRef<DocxSurfaceHandle, DocxSurfaceProps>(
     const devanagariOrigin = useMemo(() => createDevanagariFontOrigin(), []);
     const fonts = useFonts(fontOrigin, devanagariOrigin);
 
+    const handlePrintToPdf = useCallback(() => {
+      // Close the open File menu before triggering native Print / Save as PDF.
+      const host = hostRef.current;
+      if (host) {
+        const active = document.activeElement as HTMLElement | null;
+        active?.blur();
+        host.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      }
+      setTimeout(() => window.print(), 60);
+    }, []);
+
+    const isMac =
+      typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.platform || '');
+    const printShortcut = isMac ? '⌘P' : 'Ctrl+P';
+
+    const menuConfig = useMemo(
+      () => ({
+        exporters: {
+          markdown: convertDocxToMarkdown,
+        },
+        children: (
+          <DocxEditor.Menu.File>
+            <DocxEditor.Menu.Open />
+            <DocxEditor.Menu.Save />
+            <DocxEditor.Menu.Separator />
+            <DocxEditor.Menu.Submenu labelKey="toolbar.export">
+              <DocxEditor.Menu.ExportMarkdown />
+              <DocxEditor.Menu.Row
+                icon={
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M5 20h14v-2H5v2zm7-18v12.17l3.59-3.58L17 12l-5 5-5-5 1.41-1.41L11 14.17V2h1z" />
+                  </svg>
+                }
+                onSelect={handlePrintToPdf}
+              >
+                PDF (.pdf)
+              </DocxEditor.Menu.Row>
+            </DocxEditor.Menu.Submenu>
+            <DocxEditor.Menu.Row
+              icon={
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8v5zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12V3z" />
+                </svg>
+              }
+              shortcut={printShortcut}
+              onSelect={handlePrintToPdf}
+            >
+              Print
+            </DocxEditor.Menu.Row>
+            <DocxEditor.Menu.PageSetup />
+          </DocxEditor.Menu.File>
+        ),
+      }),
+      [handlePrintToPdf, printShortcut],
+    );
+
     // Improve rename UX on the packaged DocxEditor title input without replacing its chrome.
     useEffect(() => {
       const host = hostRef.current;
@@ -326,6 +383,7 @@ export const DocxSurface = forwardRef<DocxSurfaceHandle, DocxSurfaceProps>(
           onChange={onChange}
           onReady={() => onReady?.()}
           onFontError={(err) => onFontError?.(err.message)}
+          menu={menuConfig}
           renderTitleBarLeft={renderTitleBarLeft}
           renderTitleBarRight={renderTitleBarRight}
         />

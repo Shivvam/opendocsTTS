@@ -1365,6 +1365,16 @@ export function EditorWorkspace() {
         )}
 
         <main className="landing-main">
+          <div className="landing-intro">
+            <h1 className="landing-brand">OpenDocTTS</h1>
+            <p className="landing-description">
+              OpenDocTTS is an offline-first, privacy-first DOCX writer with built-in on-device
+              speech dictation. Write, format, open, and save real Microsoft Word (.docx) documents
+              and dictate hands-free &mdash; without accounts, cloud sync, analytics, or uploading
+              a single byte of your text or voice.
+            </p>
+          </div>
+
           <MicButton
             readiness={micReadiness}
             progress={downloadProgress}
@@ -1441,7 +1451,7 @@ export function EditorWorkspace() {
             </div>
           )}
 
-          <h1 className="landing-title">What would you like to do?</h1>
+          <h2 className="landing-title">What would you like to do?</h2>
           <p className="landing-subtitle">
             Local first, privacy first &mdash; built using{' '}
             <a

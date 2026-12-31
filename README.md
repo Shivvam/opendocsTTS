@@ -230,7 +230,7 @@ Keyboard shortcut: **`Ctrl/Cmd + Shift + D`** toggles dictation anywhere.
 ## Deployment
 
 ### Vercel (One-Click Static Export)
-`vercel.json` is preconfigured with `buildCommand: "npm run build"`, `outputDirectory: "out"`, immutable caching on `/models/*.gz` and `/wasm/*`, `no-cache` on `/models/manifest.json` and `/sw.js`, and full COOP/COEP + CSP headers.
+`vercel.json` is preconfigured with `framework: "nextjs"`, `buildCommand: "node scripts/sync-tinyasr.mjs --pack hi-mr-ur && npm run build"`, immutable caching on `/models/*.gz` and `/wasm/*`, `no-cache` on `/models/manifest.json` and `/sw.js`, and full COOP/COEP + CSP headers. (Vercel's Next.js builder detects `output: 'export'` in `next.config.mjs` automatically.)
 
 1. Push this repository to GitHub/GitLab/Bitbucket.
 2. Import the project into Vercel — no environment variables or database required.

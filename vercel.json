@@ -1,7 +1,6 @@
 {
   "framework": "nextjs",
   "buildCommand": "node scripts/sync-tinyasr.mjs --pack hi-mr-ur && npm run build",
-  "outputDirectory": "out",
   "headers": [
     {
       "source": "/(.*)",

@@ -1,0 +1,19 @@
+import Link from 'next/link';
+
+export function AppHeader() {
+  return (
+    <header className="app-header">
+      <Link href="/" className="brand">
+        <span>OpenDocTTS</span>
+        <span className="badge">Offline-first v0.1</span>
+      </Link>
+      <nav className="nav-links" aria-label="Primary">
+        <Link href="/">Home</Link>
+        <Link href="/about">About</Link>
+        <Link href="/download">Desktop</Link>
+        <Link href="/privacy">Privacy</Link>
+        <Link href="/licenses">Licenses</Link>
+      </nav>
+    </header>
+  );
+}

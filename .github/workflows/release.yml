@@ -1,0 +1,144 @@
+name: Release Desktop Installers
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      edition:
+        description: 'Bundle edition (full includes offline tinyasr WASM + English & Hindi packs)'
+        required: true
+        type: choice
+        default: full
+        options:
+          - full
+          - lite
+      tag_name:
+        description: 'Optional release tag (e.g. v0.1.0); defaults to package.json version'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify version, licenses & tests
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      tag: ${{ steps.ver.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify versions match across package.json, tauri.conf.json & Cargo.toml
+        id: ver
+        run: |
+          if [[ "${{ github.event_name }}" == "push" ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            node scripts/bump-version.mjs --check "$TAG"
+          else
+            node scripts/bump-version.mjs --check
+            VERSION="$(node -p "require('./package.json').version")"
+            TAG="${{ github.event.inputs.tag_name || '' }}"
+            if [[ -z "$TAG" ]]; then
+              TAG="v${VERSION}"
+            fi
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Run license check & unit tests
+        run: npm run verify
+
+      - name: Run TypeScript typecheck
+        run: npm run typecheck
+
+  build-desktop:
+    name: Build (${{ matrix.platform }})
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: ''
+            label: Windows (.msi & .exe)
+          - platform: macos-latest
+            args: '--target aarch64-apple-darwin'
+            label: macOS Apple Silicon (.dmg)
+          - platform: macos-latest
+            args: '--target x86_64-apple-darwin'
+            label: macOS Intel (.dmg)
+          - platform: ubuntu-22.04
+            args: ''
+            label: Linux (.AppImage & .deb)
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install Linux Tauri system dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libasound2-dev
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Sync self-contained tinyasr WASM & speech models (full edition)
+        if: github.event_name == 'push' || github.event.inputs.edition == 'full'
+        run: node scripts/sync-tinyasr.mjs --pack hi-mr-ur
+
+      - name: Build Tauri desktop installers & attach to GitHub Release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ needs.verify.outputs.tag }}
+          releaseName: 'OpenDocTTS ${{ needs.verify.outputs.tag }}'
+          releaseBody: |
+            Offline-first private DOCX writer with local speech dictation powered by [docx-editor](https://github.com/eigenpal/docx-editor) and [tinyasr](https://github.com/dkaraush/tinyasr).
+
+            ### Downloads
+            - **Windows:** `.msi` (WiX installer) or `.exe` (NSIS setup)
+            - **macOS:** `.dmg` (Apple Silicon `aarch64` or Intel `x64`)
+            - **Linux:** `.AppImage` or `.deb`
+
+            Documents and audio stay completely on your device.
+          releaseDraft: true
+          prerelease: false
+          generateReleaseNotes: true
+          args: ${{ matrix.args }}

@@ -1,0 +1,14 @@
+node_modules
+.next
+out
+docs/
+*.tsbuildinfo
+next-env.d.ts
+public/fonts/*
+!public/fonts/NotoSansDevanagari-Regular.ttf
+!public/fonts/NotoSansDevanagari-Bold.ttf
+src-tauri/target
+.vercel
+.env*.local
+*.log
+.DS_Store

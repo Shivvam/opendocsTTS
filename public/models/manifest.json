@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-31",
+  "note": "Synced from https://github.com/dkaraush/tinyasr (main). SHA-256 digests are computed over decompressed model bytes.",
+  "requiredComponents": [
+    {
+      "id": "silero_vad",
+      "label": "Silero VAD",
+      "role": "vad",
+      "file": "/models/silero_vad.onnx.gz",
+      "compressedBytes": 1936861,
+      "license": "MIT",
+      "sha256": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31"
+    },
+    {
+      "id": "tinypar",
+      "label": "tinypar paragraph splitter",
+      "role": "paragraph",
+      "file": "/models/tinypar.tpar.gz",
+      "compressedBytes": 714848,
+      "license": "Apache-2.0",
+      "sha256": "0a1d94dd4580a67ba3a38946ff66681e2640bf02e411604410a12b6103896ac9"
+    }
+  ],
+  "packs": [
+    {
+      "id": "en-es-it-pt",
+      "label": "English, Spanish, Italian, Portuguese",
+      "languages": [
+        "en",
+        "es",
+        "it",
+        "pt"
+      ],
+      "default": true,
+      "file": "/models/en-es-it-pt.tzf.gz",
+      "compressedBytes": 32201841,
+      "license": "Apache-2.0",
+      "sha256": "93d31b5893148bc52012611ad0075fd84d1b51eee5b32bac8fca39fa1c8afdf3"
+    },
+    {
+      "id": "hi-mr-ur",
+      "label": "Hindi, Marathi, Urdu",
+      "languages": [
+        "hi",
+        "mr",
+        "ur"
+      ],
+      "default": false,
+      "file": "/models/hi-mr-ur.tzf.gz",
+      "compressedBytes": 31845582,
+      "license": "Apache-2.0",
+      "sha256": "8b936c34c4aa1857425c016e5e304db87419129d3509835fd539ade5ddd4a133"
+    },
+    {
+      "id": "fr-de",
+      "label": "French, German",
+      "languages": [
+        "fr",
+        "de"
+      ],
+      "default": false,
+      "file": "/models/fr-de.tzf.gz",
+      "compressedBytes": 32274593,
+      "license": "Apache-2.0",
+      "sha256": "REPLACE_WITH_VERIFIED_SHA256"
+    }
+  ]
+}

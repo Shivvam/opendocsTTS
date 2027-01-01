@@ -9,10 +9,13 @@ export function AppHeader() {
       </Link>
       <nav className="nav-links" aria-label="Primary">
         <Link href="/">Home</Link>
-        <Link href="/about">About</Link>
-        <Link href="/download">Desktop</Link>
-        <Link href="/privacy">Privacy</Link>
-        <Link href="/licenses">Licenses</Link>
+        <Link href="/help/">Help</Link>
+        <Link href="/faq/">FAQ</Link>
+        <Link href="/compare/">Compare</Link>
+        <Link href="/download/">Download</Link>
+        <Link href="/about/">About</Link>
+        <Link href="/privacy/">Privacy</Link>
+        <Link href="/licenses/">Licenses</Link>
         <a
           href="https://github.com/Shivvam/opendocsTTS"
           target="_blank"

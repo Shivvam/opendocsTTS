@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 /**
- * Self-serve static server for `out/` with COOP/COEP + CSP headers matching vercel.json.
+ * Self-serve static server for `out/` with COOP/COEP + CSP headers matching vercel.json,
+ * plus gzip compression, ETag / 304 revalidation, and immutable cache headers.
  * Usage: node scripts/serve-out.mjs [port]
  */
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 
 const port = Number(process.argv[2] || process.env.PORT || 3000);
 const outDir = path.join(process.cwd(), 'out');
@@ -16,6 +18,8 @@ const MIME = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.wasm': 'application/wasm',
   '.svg': 'image/svg+xml',
@@ -27,6 +31,21 @@ const MIME = {
   '.gz': 'application/octet-stream',
 };
 
+const COMPRESSIBLE = new Set([
+  '.html',
+  '.js',
+  '.mjs',
+  '.css',
+  '.json',
+  '.xml',
+  '.txt',
+  '.webmanifest',
+  '.wasm',
+  '.svg',
+  '.ttf',
+  '.otf',
+]);
+
 const HEADERS = {
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Cross-Origin-Embedder-Policy': 'require-corp',
@@ -36,6 +55,30 @@ const HEADERS = {
   'Content-Security-Policy':
     "default-src 'self'; connect-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; worker-src 'self' blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
 };
+
+function cacheControlFor(pathname, ext) {
+  if (
+    (pathname.startsWith('/models/') && pathname.endsWith('.gz')) ||
+    pathname.startsWith('/wasm/') ||
+    pathname.startsWith('/_next/static/') ||
+    pathname.startsWith('/fonts/')
+  ) {
+    return 'public, max-age=31536000, immutable';
+  }
+  if (
+    pathname === '/sw.js' ||
+    pathname === '/sw-manifest.json' ||
+    pathname === '/models/manifest.json' ||
+    pathname === '/robots.txt' ||
+    pathname === '/sitemap.xml' ||
+    pathname === '/llms.txt' ||
+    pathname === '/llms-full.txt' ||
+    ext === '.html'
+  ) {
+    return 'no-cache';
+  }
+  return 'public, max-age=3600';
+}
 
 if (!fs.existsSync(outDir)) {
   console.error('Missing out/ directory. Run `npm run build` first.');
@@ -67,22 +110,46 @@ http
       return;
     }
 
+    const stat = fs.statSync(filePath);
     const ext = path.extname(filePath).toLowerCase();
-    const extra =
-      (reqUrl.pathname.startsWith('/models/') && reqUrl.pathname.endsWith('.gz')) ||
-      reqUrl.pathname.startsWith('/wasm/')
-        ? { 'Cache-Control': 'public, max-age=31536000, immutable' }
-        : reqUrl.pathname === '/sw.js' || reqUrl.pathname === '/models/manifest.json'
-          ? { 'Cache-Control': 'no-cache' }
-          : {};
+    const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+    const cacheControl = cacheControlFor(reqUrl.pathname, ext);
 
-    res.writeHead(200, {
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, {
+        ...HEADERS,
+        ETag: etag,
+        'Cache-Control': cacheControl,
+      });
+      res.end();
+      return;
+    }
+
+    const acceptEncoding = String(req.headers['accept-encoding'] || '');
+    const shouldGzip =
+      stat.size >= 1024 && COMPRESSIBLE.has(ext) && /\bgzip\b/i.test(acceptEncoding);
+
+    const responseHeaders = {
       ...HEADERS,
-      ...extra,
+      ETag: etag,
+      'Cache-Control': cacheControl,
       'Content-Type': MIME[ext] || 'application/octet-stream',
-    });
+    };
+
+    if (shouldGzip) {
+      responseHeaders['Content-Encoding'] = 'gzip';
+      responseHeaders['Vary'] = 'Accept-Encoding';
+      res.writeHead(200, responseHeaders);
+      fs.createReadStream(filePath).pipe(zlib.createGzip({ level: 6 })).pipe(res);
+      return;
+    }
+
+    responseHeaders['Content-Length'] = String(stat.size);
+    res.writeHead(200, responseHeaders);
     fs.createReadStream(filePath).pipe(res);
   })
   .listen(port, () => {
-    console.log(`Serving out/ at http://localhost:${port} with COOP/COEP + CSP headers`);
+    console.log(
+      `Serving out/ at http://localhost:${port} (COOP/COEP, CSP, gzip, ETag, immutable caching)`,
+    );
   });

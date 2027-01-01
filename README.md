@@ -85,12 +85,18 @@ opendoctts/
 │   └── sync-tinyasr.mjs            # Downloads WASM & model packs (HuggingFace + GitHub fallback)
 ├── src/
 │   ├── app/
-│   │   ├── page.tsx                # Landing voice hub + full DocxEditor workspace
+│   │   ├── page.tsx                # Landing voice hub + overview strip + DocxEditor workspace
+│   │   ├── help/page.tsx           # Help center & guides hub
+│   │   ├── faq/page.tsx            # Frequently asked questions (FAQPage JSON-LD)
+│   │   ├── compare/page.tsx        # Honest comparison vs cloud & desktop alternatives
+│   │   ├── guides/                 # Getting started, voice commands, languages & offline setup
 │   │   ├── about/page.tsx          # Detailed product & architecture overview
 │   │   ├── download/page.tsx       # PWA, local, Vercel & desktop install guide
 │   │   ├── privacy/page.tsx        # Storage inventory & verification guide
 │   │   ├── licenses/page.tsx       # Third-party license notices
-│   │   ├── layout.tsx              # Root metadata, theme, icons, manifest
+│   │   ├── robots.ts               # Search & AI retrieval crawler policy
+│   │   ├── sitemap.ts              # Generated XML sitemap
+│   │   ├── layout.tsx              # Root metadata, Open Graph, Twitter, JSON-LD, manifest
 │   │   └── globals.css             # Responsive light/dark/system design tokens
 │   ├── components/
 │   │   ├── EditorWorkspace.tsx     # State machine: landing, editor, dictation, autosave, modals
@@ -224,6 +230,15 @@ Keyboard shortcut: **`Ctrl/Cmd + Shift + D`** toggles dictation anywhere.
 ### How to Verify Privacy Yourself
 1. Open DevTools → **Network** while creating, editing, saving, and dictating.
 2. Confirm **zero requests** leave your own origin (and zero requests happen at all after offline caching).
+
+---
+
+## Help Pages & AI Discovery (`llms.txt`)
+
+- **Help Center & Guides:** `/help/`, `/faq/`, `/compare/`, `/guides/getting-started/`, `/guides/voice-commands/`, `/guides/languages/`, `/guides/offline-setup/`
+- **Machine-Readable Docs:** [`public/llms.txt`](public/llms.txt) and [`public/llms-full.txt`](public/llms-full.txt)
+- **Structured Data & Social Previews:** schema.org JSON-LD (`SoftwareApplication`, `WebSite`, `Person`, `FAQPage`, `HowTo`, `TechArticle`, `BreadcrumbList`), Open Graph & Twitter Cards (`public/og-image.png`, 1200×630), `robots.txt` (allowing search & AI retrieval crawlers), and `sitemap.xml`
+- **Custom Domain Alignment:** set `NEXT_PUBLIC_SITE_URL=https://your-domain.example` during `npm run build` to align canonical URLs, Open Graph URLs, JSON-LD `@id` values, `sitemap.xml`, `robots.txt`, and `out/llms*.txt` automatically. (Vercel production URLs are auto-detected via `VERCEL_PROJECT_PRODUCTION_URL`.)
 
 ---
 

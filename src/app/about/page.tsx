@@ -1,25 +1,58 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AppFooter } from '../../components/AppFooter';
 import { AppHeader } from '../../components/AppHeader';
+import { Breadcrumbs } from '../../components/Breadcrumbs';
+import { JsonLd } from '../../components/JsonLd';
+import {
+  buildBreadcrumbLd,
+  buildPageMetadata,
+  buildSoftwareApplicationLd,
+  SITE_URL,
+} from '../../lib/seo';
 
-export const metadata: Metadata = {
-  title: 'About — OpenDocTTS',
-  description:
-    'Learn what OpenDocTTS is: a local-first, privacy-first DOCX editor with on-device speech dictation.',
-};
+const title = 'About — OpenDocTTS';
+const description =
+  'Learn what OpenDocTTS is: a free, open-source (Apache-2.0), local-first, privacy-first DOCX editor with on-device speech dictation in 9 languages.';
+
+export const metadata = buildPageMetadata({
+  title,
+  description,
+  path: '/about/',
+  type: 'article',
+});
 
 export default function AboutPage() {
+  const breadcrumbs = [
+    { name: 'Home', path: '/' },
+    { name: 'About', path: '/about/' },
+  ];
+
   return (
     <>
+      <JsonLd
+        data={[
+          {
+            '@type': 'AboutPage',
+            '@id': `${SITE_URL}/about/#page`,
+            name: title,
+            description,
+            url: `${SITE_URL}/about/`,
+            mainEntity: { '@id': `${SITE_URL}/#software` },
+          },
+          buildSoftwareApplicationLd(),
+          buildBreadcrumbLd(breadcrumbs),
+        ]}
+      />
       <AppHeader />
       <main className="content-page">
+        <Breadcrumbs items={breadcrumbs} />
         <h1>About OpenDocTTS</h1>
-        <p>
-          <strong>OpenDocTTS</strong> is an offline-first, privacy-first DOCX writer with built-in
-          on-device speech dictation. Write, format, open, and save real Microsoft Word (
-          <code>.docx</code>) documents and dictate hands-free — without accounts, cloud sync,
-          analytics, or uploading a single byte of your text or voice.
+        <p className="tldr-box">
+          <strong>OpenDocTTS</strong> is an offline-first, privacy-first, open-source (Apache-2.0)
+          DOCX writer with built-in on-device speech dictation. Write, format, open, and save real
+          Microsoft Word (<code>.docx</code>) documents, export Markdown or PDF, and dictate
+          hands-free in 9 languages — without accounts, cloud sync, analytics, or uploading a
+          single byte of your text or voice.
         </p>
 
         <div className="card">
@@ -36,7 +69,8 @@ export default function AboutPage() {
           <h2>Core Capabilities</h2>
           <ul className="guide-steps">
             <li>
-              <strong>Real DOCX editing:</strong> full rich-text editing powered by{' '}
+              <strong>Real DOCX editing &amp; Markdown/PDF export:</strong> full rich-text editing
+              powered by{' '}
               <a
                 href="https://github.com/eigenpal/docx-editor"
                 target="_blank"
@@ -45,7 +79,8 @@ export default function AboutPage() {
                 docx-editor
               </a>{' '}
               (Apache 2.0) with menu bar, formatting toolbar, headings, lists, tables, images,
-              links, rulers, outline/find pane, and native print/PDF export.
+              links, rulers, outline/find pane, offline GFM Markdown export, and native print/PDF
+              export.
             </li>
             <li>
               <strong>On-device speech dictation:</strong> powered by{' '}
@@ -142,19 +177,22 @@ export default function AboutPage() {
               tinyasr
             </a>
             , Silero VAD, Carlito/Caladea/Liberation/Noto Sans Devanagari fonts, Next.js, React,
-            and Tauri 2. See the <Link href="/licenses">Licenses page</Link> for full attribution.
+            and Tauri 2. See the <Link href="/licenses/">Licenses page</Link> for full attribution.
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginTop: '1.25rem' }}>
+        <div className="inline-cta-row">
           <Link href="/" className="btn btn-primary landing-action-btn" style={{ textDecoration: 'none' }}>
             Start writing
           </Link>
-          <Link href="/download" className="btn landing-action-btn" style={{ textDecoration: 'none' }}>
+          <Link href="/download/" className="btn landing-action-btn" style={{ textDecoration: 'none' }}>
             Install guide &amp; desktop apps
           </Link>
-          <Link href="/privacy" className="btn landing-action-btn" style={{ textDecoration: 'none' }}>
-            Read privacy details
+          <Link href="/help/" className="btn landing-action-btn" style={{ textDecoration: 'none' }}>
+            Help Center &amp; Guides
+          </Link>
+          <Link href="/compare/" className="btn landing-action-btn" style={{ textDecoration: 'none' }}>
+            Compare alternatives
           </Link>
         </div>
       </main>

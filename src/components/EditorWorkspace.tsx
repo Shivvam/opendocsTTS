@@ -11,6 +11,7 @@ import {
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { AppFooter } from './AppFooter';
+import { LandingOverview } from './LandingOverview';
 import type { DocxSurfaceHandle } from './DocxSurface';
 import {
   getLanguageMeta,
@@ -97,6 +98,9 @@ export function EditorWorkspace() {
     return () => {
       mountedRef.current = false;
       if (partialCmdTimerRef.current) clearTimeout(partialCmdTimerRef.current);
+      if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+      void engineRef.current?.dispose();
+      engineRef.current = null;
     };
   }, []);
 
@@ -170,14 +174,14 @@ export function EditorWorkspace() {
     document.documentElement.setAttribute('data-theme', settings.theme);
   }, [settings.theme]);
 
-  // Load persisted settings, document recovery, manifest, capabilities, and service worker.
+  // Load persisted settings, document recovery, manifest, capabilities, and SW update listener.
   useEffect(() => {
     const caps = detectSpeechCapabilities();
-    setSpeechSupported(caps.variant !== 'unsupported');
+    setSpeechSupported(caps.runtimeVariant !== 'unsupported');
     setCapsLabel(
-      caps.variant === 'unsupported'
+      caps.runtimeVariant === 'unsupported'
         ? 'Dictation unavailable (WebAssembly SIMD unsupported)'
-        : `${caps.variant}, ${caps.maxThreads} thread(s)`,
+        : `${caps.runtimeVariant} (1 thread)`,
     );
 
     void storage.requestPersistence();
@@ -197,8 +201,7 @@ export function EditorWorkspace() {
     })();
 
     if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
-      navigator.serviceWorker
-        .register('/sw.js')
+      navigator.serviceWorker.ready
         .then((reg) => {
           if (reg.waiting) setSwUpdateWaiting(reg.waiting);
           reg.addEventListener('updatefound', () => {
@@ -823,6 +826,7 @@ export function EditorWorkspace() {
         ) {
           await stopDictation();
         }
+        engineRef.current?.unload();
         setModelLoaded(false);
         setLoadedPackId(null);
       }
@@ -1551,6 +1555,8 @@ export function EditorWorkspace() {
           )}
         </main>
 
+        <LandingOverview />
+
         <AppFooter />
 
         {downloadModal}
@@ -1561,6 +1567,7 @@ export function EditorWorkspace() {
           settings={settings}
           onChange={handleSettingsChange}
           manifest={manifest}
+          cachedModels={cachedModels}
           busy={micStatus === 'downloading'}
           onModelDeleted={(id) => void handleModelDeleted(id)}
           onExportAll={() => void handleExportAll()}
@@ -1721,6 +1728,7 @@ export function EditorWorkspace() {
         settings={settings}
         onChange={handleSettingsChange}
         manifest={manifest}
+        cachedModels={cachedModels}
         busy={micStatus === 'downloading'}
         onModelDeleted={(id) => void handleModelDeleted(id)}
         onExportAll={() => void handleExportAll()}

@@ -21,6 +21,7 @@ interface SettingsDrawerProps {
   settings: AppSettings;
   onChange: (next: AppSettings) => void;
   manifest: ModelManifest | null;
+  cachedModels?: CachedModelEntry[];
   busy?: boolean;
   onModelDeleted?: (modelId: string | 'all') => void;
   onExportAll: () => void;
@@ -33,6 +34,7 @@ export function SettingsDrawer({
   settings,
   onChange,
   manifest,
+  cachedModels: cachedModelsProp,
   busy = false,
   onModelDeleted,
   onExportAll,
@@ -43,19 +45,21 @@ export function SettingsDrawer({
   const [ruleTo, setRuleTo] = useState('');
   const [snippetName, setSnippetName] = useState('');
   const [snippetText, setSnippetText] = useState('');
-  const [cachedModels, setCachedModels] = useState<CachedModelEntry[]>([]);
+  const [localCachedModels, setLocalCachedModels] = useState<CachedModelEntry[]>([]);
   const [deletingModelId, setDeletingModelId] = useState<string | null>(null);
 
+  const cachedModels = cachedModelsProp ?? localCachedModels;
+
   useEffect(() => {
-    if (!open || !manifest) return;
+    if (!open || !manifest || cachedModelsProp !== undefined) return;
     let active = true;
     void listCachedModels(manifest).then((rows) => {
-      if (active) setCachedModels(rows);
+      if (active) setLocalCachedModels(rows);
     });
     return () => {
       active = false;
     };
-  }, [open, manifest]);
+  }, [open, manifest, cachedModelsProp]);
 
   if (!open) return null;
 
@@ -72,7 +76,9 @@ export function SettingsDrawer({
     setDeletingModelId(id);
     try {
       await deleteCachedAsset(id);
-      setCachedModels(await listCachedModels(manifest));
+      if (cachedModelsProp === undefined) {
+        setLocalCachedModels(await listCachedModels(manifest));
+      }
       onModelDeleted?.(id);
     } finally {
       setDeletingModelId(null);
@@ -84,7 +90,9 @@ export function SettingsDrawer({
     setDeletingModelId('all');
     try {
       await deleteAllCachedModels(manifest);
-      setCachedModels(await listCachedModels(manifest));
+      if (cachedModelsProp === undefined) {
+        setLocalCachedModels(await listCachedModels(manifest));
+      }
       onModelDeleted?.('all');
     } finally {
       setDeletingModelId(null);

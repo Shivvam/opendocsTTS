@@ -10,7 +10,7 @@
     "dev": "next dev",
     "sync:fonts": "node scripts/sync-fonts.mjs",
     "sync:models": "node scripts/sync-tinyasr.mjs",
-    "build": "npm run check:licenses && npm run sync:fonts && next build",
+    "build": "npm run check:licenses && npm run sync:fonts && next build && node scripts/generate-seo-files.mjs && node scripts/generate-sw-manifest.mjs",
     "start": "npx --no-install serve out || node scripts/serve-out.mjs",
     "serve": "node scripts/serve-out.mjs",
     "lint": "eslint .",

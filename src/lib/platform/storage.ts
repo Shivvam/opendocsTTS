@@ -13,6 +13,52 @@ const STORE_DOCS = 'documents';
 const STORE_VERSIONS = 'versions';
 const SETTINGS_KEY = 'default';
 const MAX_AUTOSAVE_VERSIONS = 10;
+const MAX_FULL_DOCX_VERSIONS = 3;
+
+let dbPromise: Promise<IDBDatabase> | null = null;
+
+function resetDbPromise(): void {
+  dbPromise = null;
+}
+
+function getDb(): Promise<IDBDatabase> {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      dbPromise = null;
+      reject(new Error('IndexedDB is unavailable in this environment.'));
+      return;
+    }
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE_SETTINGS)) {
+        db.createObjectStore(STORE_SETTINGS);
+      }
+      if (!db.objectStoreNames.contains(STORE_DOCS)) {
+        db.createObjectStore(STORE_DOCS, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(STORE_VERSIONS)) {
+        const versions = db.createObjectStore(STORE_VERSIONS, { keyPath: 'id' });
+        versions.createIndex('by_doc', 'docId', { unique: false });
+      }
+    };
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => {
+        db.close();
+        resetDbPromise();
+      };
+      db.onclose = () => resetDbPromise();
+      resolve(db);
+    };
+    req.onerror = () => {
+      dbPromise = null;
+      reject(req.error ?? new Error('Failed to open IndexedDB.'));
+    };
+  });
+  return dbPromise;
+}
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'system',
@@ -38,31 +84,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   dictatedWordsTotal: 0,
 };
 
-function openDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    if (typeof indexedDB === 'undefined') {
-      reject(new Error('IndexedDB is unavailable in this environment.'));
-      return;
-    }
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains(STORE_SETTINGS)) {
-        db.createObjectStore(STORE_SETTINGS);
-      }
-      if (!db.objectStoreNames.contains(STORE_DOCS)) {
-        db.createObjectStore(STORE_DOCS, { keyPath: 'id' });
-      }
-      if (!db.objectStoreNames.contains(STORE_VERSIONS)) {
-        const versions = db.createObjectStore(STORE_VERSIONS, { keyPath: 'id' });
-        versions.createIndex('by_doc', 'docId', { unique: false });
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error ?? new Error('Failed to open IndexedDB.'));
-  });
-}
-
 function reqToPromise<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);
@@ -84,10 +105,9 @@ function bytesToBase64(buffer?: ArrayBuffer): string | undefined {
 export class IndexedDbStorage implements StorageAdapter {
   async getSettings(): Promise<AppSettings> {
     try {
-      const db = await openDb();
+      const db = await getDb();
       const tx = db.transaction(STORE_SETTINGS, 'readonly');
       const stored = await reqToPromise(tx.objectStore(STORE_SETTINGS).get(SETTINGS_KEY));
-      db.close();
       return {
         ...DEFAULT_SETTINGS,
         ...(stored as Partial<AppSettings> | undefined),
@@ -98,53 +118,72 @@ export class IndexedDbStorage implements StorageAdapter {
   }
 
   async saveSettings(settings: AppSettings): Promise<void> {
-    const db = await openDb();
+    const db = await getDb();
     const tx = db.transaction(STORE_SETTINGS, 'readwrite');
     tx.objectStore(STORE_SETTINGS).put(settings, SETTINGS_KEY);
     await new Promise<void>((resolve, reject) => {
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error('Failed to save settings.'));
     });
-    db.close();
   }
 
   async getDocument(id: string): Promise<DocumentSnapshot | null> {
-    const db = await openDb();
+    const db = await getDb();
     const tx = db.transaction(STORE_DOCS, 'readonly');
     const doc = await reqToPromise(tx.objectStore(STORE_DOCS).get(id));
-    db.close();
     return (doc as DocumentSnapshot | undefined) ?? null;
   }
 
   async listDocuments(): Promise<DocumentSnapshot[]> {
-    const db = await openDb();
+    const db = await getDb();
     const tx = db.transaction(STORE_DOCS, 'readonly');
     const docs = await reqToPromise(tx.objectStore(STORE_DOCS).getAll());
-    db.close();
     return (docs as DocumentSnapshot[]).sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
   async saveDocument(doc: DocumentSnapshot, keepVersions = MAX_AUTOSAVE_VERSIONS): Promise<void> {
-    const db = await openDb();
+    const db = await getDb();
     const tx = db.transaction([STORE_DOCS, STORE_VERSIONS], 'readwrite');
     tx.objectStore(STORE_DOCS).put(doc);
 
     const versionStore = tx.objectStore(STORE_VERSIONS);
-    const snapshot: AutosaveVersion = {
-      id: `${doc.id}:${doc.version}:${doc.updatedAt}`,
-      docId: doc.id,
-      title: doc.title,
-      plainText: doc.plainText,
-      docxBytes: doc.docxBytes,
-      savedAt: doc.updatedAt,
-      version: doc.version,
-    };
-    versionStore.put(snapshot);
-
-    // Prune older autosave versions down to the last N per document.
     const index = versionStore.index('by_doc');
     const existing = (await reqToPromise(index.getAll(doc.id))) as AutosaveVersion[];
     existing.sort((a, b) => b.savedAt - a.savedAt);
+
+    // Avoid duplicating unchanged snapshots (e.g. window blur with no edits).
+    const latest = existing[0];
+    const isDuplicate =
+      latest &&
+      latest.title === doc.title &&
+      latest.plainText === doc.plainText &&
+      (latest.docxBytes?.byteLength ?? 0) === (doc.docxBytes?.byteLength ?? 0);
+
+    if (!isDuplicate) {
+      const snapshot: AutosaveVersion = {
+        id: `${doc.id}:${doc.version}:${doc.updatedAt}`,
+        docId: doc.id,
+        title: doc.title,
+        plainText: doc.plainText,
+        docxBytes: doc.docxBytes,
+        savedAt: doc.updatedAt,
+        version: doc.version,
+      };
+      versionStore.put(snapshot);
+      existing.unshift(snapshot);
+    }
+
+    // Keep full DOCX binary bytes only on the newest versions to avoid 10x disk bloat
+    // for documents containing embedded images or media; older versions keep plainText.
+    for (let i = MAX_FULL_DOCX_VERSIONS; i < Math.min(existing.length, keepVersions); i++) {
+      const row = existing[i];
+      if (row.docxBytes) {
+        const { docxBytes: _drop, ...slim } = row;
+        versionStore.put(slim);
+      }
+    }
+
+    // Prune older autosave versions down to the last N per document.
     for (const stale of existing.slice(keepVersions)) {
       versionStore.delete(stale.id);
     }
@@ -153,15 +192,13 @@ export class IndexedDbStorage implements StorageAdapter {
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error('Failed to save document.'));
     });
-    db.close();
   }
 
   async listVersions(docId: string): Promise<AutosaveVersion[]> {
-    const db = await openDb();
+    const db = await getDb();
     const tx = db.transaction(STORE_VERSIONS, 'readonly');
     const index = tx.objectStore(STORE_VERSIONS).index('by_doc');
     const rows = (await reqToPromise(index.getAll(docId))) as AutosaveVersion[];
-    db.close();
     return rows.sort((a, b) => b.savedAt - a.savedAt);
   }
 
@@ -192,6 +229,15 @@ export class IndexedDbStorage implements StorageAdapter {
   }
 
   async deleteAll(): Promise<void> {
+    if (dbPromise) {
+      try {
+        const db = await dbPromise;
+        db.close();
+      } catch {
+        // Ignore open errors during reset.
+      }
+      resetDbPromise();
+    }
     if (typeof indexedDB !== 'undefined') {
       await new Promise<void>((resolve, reject) => {
         const req = indexedDB.deleteDatabase(DB_NAME);

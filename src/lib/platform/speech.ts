@@ -53,6 +53,15 @@ export interface SpeechCapabilities {
   microphone: boolean;
   opfs: boolean;
   variant: 'mt-relaxed' | 'mt' | 'st-relaxed' | 'st' | 'unsupported';
+  /** Runtime variant actually executed by speech.worker.ts (single-threaded WASM). */
+  runtimeVariant: 'st-relaxed' | 'st' | 'unsupported';
+}
+
+export function getWasmUrlForVariant(variant: SpeechCapabilities['variant']): string | null {
+  if (variant === 'unsupported') return null;
+  return variant === 'mt-relaxed' || variant === 'st-relaxed'
+    ? '/wasm/tinyasr-relaxed.wasm'
+    : '/wasm/tinyasr.wasm';
 }
 
 const CACHE_NAME = 'opendoctts-models-v1';
@@ -106,14 +115,16 @@ export function detectSpeechCapabilities(): SpeechCapabilities {
     Boolean(navigator.storage?.getDirectory);
 
   let variant: SpeechCapabilities['variant'] = 'unsupported';
+  let runtimeVariant: SpeechCapabilities['runtimeVariant'] = 'unsupported';
   if (wasmSimd) {
     if (threads && relaxedSimd) variant = 'mt-relaxed';
     else if (threads) variant = 'mt';
     else if (relaxedSimd) variant = 'st-relaxed';
     else variant = 'st';
+    runtimeVariant = relaxedSimd ? 'st-relaxed' : 'st';
   }
 
-  return { wasm, wasmSimd, relaxedSimd, threads, maxThreads, microphone, opfs, variant };
+  return { wasm, wasmSimd, relaxedSimd, threads, maxThreads, microphone, opfs, variant, runtimeVariant };
 }
 
 let warnedNoSubtleCrypto = false;
@@ -277,38 +288,64 @@ async function readAndDecompressGzip(
   response: Response,
   onChunk: (receivedBytes: number) => void,
 ): Promise<ArrayBuffer> {
-  let blob: Blob;
+  // Stream-decompress when possible so we never hold chunks[] + Blob + output
+  // simultaneously in RAM (~3x peak memory for 30-40 MB language packs).
   if (response.body && typeof response.body.getReader === 'function') {
     const reader = response.body.getReader();
-    const chunks: Uint8Array<ArrayBuffer>[] = [];
-    let received = 0;
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value && value.byteLength > 0) {
-        chunks.push(value.slice());
-        received += value.byteLength;
-        onChunk(received);
-      }
+    const first = await reader.read();
+    if (first.done || !first.value) {
+      return new ArrayBuffer(0);
     }
-    blob = new Blob(chunks);
-  } else {
-    const buffer = await response.arrayBuffer();
-    onChunk(buffer.byteLength);
-    blob = new Blob([buffer]);
+
+    let received = first.value.byteLength;
+    onChunk(received);
+
+    const isGzip =
+      typeof DecompressionStream !== 'undefined' &&
+      first.value.byteLength >= 2 &&
+      first.value[0] === 0x1f &&
+      first.value[1] === 0x8b;
+
+    const firstChunk = first.value;
+    const progressStream = new ReadableStream<Uint8Array<ArrayBuffer>>({
+      start(controller) {
+        controller.enqueue(firstChunk.slice());
+      },
+      async pull(controller) {
+        const { done, value } = await reader.read();
+        if (done) {
+          controller.close();
+          return;
+        }
+        if (value && value.byteLength > 0) {
+          received += value.byteLength;
+          onChunk(received);
+          controller.enqueue(value.slice());
+        }
+      },
+      cancel(reason) {
+        void reader.cancel(reason);
+      },
+    });
+
+    if (isGzip) {
+      return new Response(
+        progressStream.pipeThrough(new DecompressionStream('gzip')),
+      ).arrayBuffer();
+    }
+    return new Response(progressStream).arrayBuffer();
   }
 
-  // Only decompress when the payload actually begins with the gzip magic header
-  // (0x1f 0x8b). Hosts that send Content-Encoding: gzip cause browsers to
-  // auto-decompress before JS reads the stream.
-  if (typeof DecompressionStream !== 'undefined' && blob.size >= 2) {
-    const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+  const buffer = await response.arrayBuffer();
+  onChunk(buffer.byteLength);
+  if (typeof DecompressionStream !== 'undefined' && buffer.byteLength >= 2) {
+    const head = new Uint8Array(buffer, 0, 2);
     if (head[0] === 0x1f && head[1] === 0x8b) {
-      const stream = blob.stream().pipeThrough(new DecompressionStream('gzip'));
+      const stream = new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'));
       return new Response(stream).arrayBuffer();
     }
   }
-  return blob.arrayBuffer();
+  return buffer;
 }
 
 export class WebSpeechEngine implements SpeechEngine {
@@ -333,11 +370,9 @@ export class WebSpeechEngine implements SpeechEngine {
     try {
       const manifest = await fetchManifest();
       const assets = getPackAssets(manifest, packId);
-      for (const asset of assets) {
-        const hit = await readCachedAsset(asset.id);
-        if (!hit) return false;
-      }
-      return true;
+      // Check metadata size only so we never read ~75-80 MB into RAM just to probe cache.
+      const sizes = await Promise.all(assets.map((asset) => getCachedAssetSize(asset.id)));
+      return sizes.every((size) => size !== null && size > 0);
     } catch {
       return false;
     }
@@ -601,5 +636,22 @@ export class WebSpeechEngine implements SpeechEngine {
       for (const track of this.stream.getTracks()) track.stop();
       this.stream = null;
     }
+  }
+
+  /** Frees WASM model memory while keeping the worker reusable. */
+  unload(): void {
+    this.worker?.postMessage({ type: 'unload' });
+    this.loadedPackId = null;
+  }
+
+  /** Stops audio capture and terminates the worker to reclaim all WASM heap memory. */
+  async dispose(): Promise<void> {
+    await this.stop();
+    if (this.worker) {
+      this.worker.terminate();
+      this.worker = null;
+    }
+    this.loadedPackId = null;
+    this.listeners.clear();
   }
 }

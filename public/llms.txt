@@ -1,0 +1,41 @@
+# OpenDocTTS
+
+> Free, open-source (Apache-2.0), offline-first, privacy-first DOCX editor with built-in on-device speech dictation in 9 languages. Write, format, open, and save real Microsoft Word (.docx) documents, export Markdown or PDF, and dictate hands-free completely locally in a browser, PWA, or native desktop app — with zero accounts, zero cloud sync, zero analytics, and zero audio uploads.
+
+## Key Facts (Verified)
+
+- **Category:** Open-source privacy-first dictation software & offline DOCX word processor
+- **License:** Apache-2.0 (strict build-time check forbids proprietary Pro or telemetry packages)
+- **Version:** 0.1.0
+- **Author:** Shivvam (https://github.com/Shivvam)
+- **Source Code:** https://github.com/Shivvam/opendocsTTS
+- **Releases:** https://github.com/Shivvam/opendocsTTS/releases/latest
+- **Price:** Free (no paid tiers, no account required)
+- **Audio Privacy:** Processed strictly in RAM via AudioWorklet + WebAssembly and discarded on stop; zero audio recordings stored or uploaded
+- **Document Storage:** Local IndexedDB (2s debounced autosave, last 10 versions per document) + OPFS for speech models (SHA-256 verified)
+- **Security Headers:** Strict CSP (`connect-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`), `COOP: same-origin`, `COEP: require-corp`, `Referrer-Policy: no-referrer`, `Permissions-Policy: microphone=(self), camera=(), geolocation=()`
+- **Core Engines:** `@docx-editor.dev` 2.47.0 (Apache-2.0), `tinyasr` INT4 Zipformer WASM (Apache-2.0), Silero VAD (MIT), `tinypar` (Apache-2.0)
+- **Supported Dictation Languages (9):** English (`en`), Spanish (`es`), Italian (`it`), Portuguese (`pt`), Hindi (`hi`), Marathi (`mr`), Urdu (`ur`), French (`fr`), German (`de`)
+- **Platforms:** Web Browser, Installable PWA, Windows (`.exe`, `.msi`), macOS (`.dmg` Apple Silicon & Intel), Linux (`.AppImage`, `.deb`) via Tauri 2
+- **Export Formats:** Native `.docx`, offline GitHub-Flavored Markdown (`.md`), Print/PDF, full local JSON backup
+
+## Primary Pages & Guides
+
+- [Home — OpenDocTTS Editor & Dictation](https://opendoctts.app/): Voice-first offline landing page and full Word-like DOCX editor workspace
+- [Help Center & Documentation Hub](https://opendoctts.app/help/): Overview of all user guides, troubleshooting, and machine-readable docs
+- [Frequently Asked Questions](https://opendoctts.app/faq/): Direct answers on privacy, offline use, languages, licensing, DOCX compatibility, and data deletion
+- [Compare Dictation Alternatives](https://opendoctts.app/compare/): Objective comparison vs Google Docs Voice Typing, Otter.ai, OS dictation, and standalone Whisper apps (including honest trade-offs)
+- [Download & Install](https://opendoctts.app/download/): Desktop installers (Windows/macOS/Linux), 1-click PWA install, offline cache button, and self-hosting command
+- [Quick Start Guide](https://opendoctts.app/guides/getting-started/): Step-by-step first dictation, mic color indicators, writing aids, and export guide
+- [Voice Commands & Shortcuts](https://opendoctts.app/guides/voice-commands/): Localized home commands across all 9 languages, 12 in-editor English formatting commands, and `Ctrl/Cmd+Shift+D`
+- [Supported Languages & Speech Models](https://opendoctts.app/guides/languages/): Exact pack sizes, licenses, SHA-256 verification, and Hindi/Marathi Mangal (Noto Sans Devanagari) support
+- [Offline Setup, Self-Hosting & Troubleshooting](https://opendoctts.app/guides/offline-setup/): Static build commands, required COOP/COEP/CSP headers, and common issue fixes
+- [About OpenDocTTS](https://opendoctts.app/about/): Architecture overview and open-source building blocks
+- [Privacy & Local Storage](https://opendoctts.app/privacy/): Storage inventory, security headers, DOCX zip-bomb limits, and DevTools verification steps
+- [Licenses & Attributions](https://opendoctts.app/licenses/): Complete third-party license table
+
+## Optional
+
+- [Full Machine-Readable Reference (llms-full.txt)](https://opendoctts.app/llms-full.txt): Single-file complete technical documentation, voice commands, model table, FAQs, and limitations
+- [Sitemap](https://opendoctts.app/sitemap.xml): Full XML sitemap of public routes
+- [Robots](https://opendoctts.app/robots.txt): Search and AI retrieval crawler policy

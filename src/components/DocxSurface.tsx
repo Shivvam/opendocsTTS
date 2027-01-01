@@ -52,6 +52,7 @@ interface DocxSurfaceProps {
 // Accept both plain filenames (Carlito-Regular.ttf) and bundler-hashed ones
 // emitted by Next.js/webpack (Carlito-Regular.db38b769.ttf).
 const FONT_FILE_RE = /^([A-Za-z0-9_-]+)(?:\.[A-Za-z0-9_-]+)?\.(ttf|otf)$/i;
+const ALLOWED_MEDIA_PATH_RE = /^\/_next\/static\/media\/[A-Za-z0-9._-]+\.(ttf|otf)$/i;
 
 const MANGAL_FAMILY = 'Mangal';
 const DEVANAGARI_SUBSTITUTE = 'Noto Sans Devanagari';
@@ -75,7 +76,7 @@ const devanagariByteCache = new Map<string, Promise<Uint8Array>>();
 function fetchDevanagariFont(file: string): Promise<Uint8Array> {
   const cached = devanagariByteCache.get(file);
   if (cached) return cached;
-  const pending = fetch(`/fonts/${file}`, { credentials: 'same-origin' })
+  const pending = fetch(`/fonts/${file}`, { credentials: 'same-origin', cache: 'force-cache' })
     .then(async (res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status} loading /fonts/${file}`);
       return new Uint8Array(await res.arrayBuffer());
@@ -165,22 +166,30 @@ function createDevanagariFontOrigin() {
 }
 
 /**
- * Maps @docx-editor.dev/fonts asset requests to same-origin /fonts/<file>
- * so static export & Vercel serve all fonts locally with zero CDN traffic (spec E7).
+ * Enforces strictly same-origin font fetches with zero CDN traffic (spec E7).
+ * Uses Next.js/webpack's content-hashed /_next/static/media/ URLs directly so
+ * fonts are never duplicated in public/fonts/ and remain immutably cacheable.
  */
 const sameOriginFontFetcher: typeof fetch = (input, init) => {
   const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-  let filename = '';
+  let parsed: URL;
   try {
-    filename = new URL(raw, window.location.origin).pathname.split('/').pop() ?? '';
+    parsed = new URL(raw, window.location.origin);
   } catch {
-    filename = raw.split('/').pop() ?? '';
+    return Promise.reject(new Error(`Invalid font asset URL: ${raw}`));
   }
+  if (parsed.origin !== window.location.origin) {
+    return Promise.reject(new Error(`Blocked cross-origin font asset request: ${parsed.origin}`));
+  }
+  if (ALLOWED_MEDIA_PATH_RE.test(parsed.pathname)) {
+    return fetch(parsed.pathname, { ...init, credentials: 'same-origin', cache: 'force-cache' });
+  }
+  const filename = parsed.pathname.split('/').pop() ?? '';
   const match = FONT_FILE_RE.exec(filename);
   if (!match) {
     return Promise.reject(new Error(`Blocked non-local font asset request: ${filename}`));
   }
-  return fetch(`/fonts/${match[1]}.${match[2]}`, { ...init, credentials: 'same-origin' });
+  return fetch(`/fonts/${match[1]}.${match[2]}`, { ...init, credentials: 'same-origin', cache: 'force-cache' });
 };
 
 /**

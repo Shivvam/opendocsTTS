@@ -2,7 +2,7 @@
 import type { SpeechEvent } from '../lib/platform/types';
 
 interface WorkerInboundMessage {
-  type: 'load' | 'start' | 'audio' | 'stop';
+  type: 'load' | 'start' | 'audio' | 'stop' | 'unload';
   packId?: string;
   variant?: string;
   threads?: number;
@@ -335,6 +335,10 @@ ctx.onmessage = (ev: MessageEvent<WorkerInboundMessage>) => {
       break;
     case 'stop':
       handleStop();
+      break;
+    case 'unload':
+      active = false;
+      freeModels();
       break;
   }
 };

@@ -1,11 +1,35 @@
 {
-  "name": "OpenDocTTS",
+  "id": "/",
+  "name": "OpenDocTTS — Offline Private DOCX Writer & Dictation",
   "short_name": "OpenDocTTS",
-  "description": "Offline-first private DOCX writer with on-device dictation.",
+  "description": "Free, open-source (Apache-2.0), offline-first, privacy-first DOCX editor with on-device speech dictation in 9 languages. No accounts, no cloud sync, no audio uploads.",
+  "lang": "en",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#f6f7f9",
   "theme_color": "#1d4ed8",
+  "categories": ["productivity", "utilities", "education"],
+  "shortcuts": [
+    {
+      "name": "Help & Guides",
+      "short_name": "Help",
+      "url": "/help/",
+      "description": "OpenDocTTS guides, voice commands, and troubleshooting"
+    },
+    {
+      "name": "Voice Commands",
+      "short_name": "Commands",
+      "url": "/guides/voice-commands/",
+      "description": "View voice commands in all 9 languages"
+    },
+    {
+      "name": "Download & Offline Cache",
+      "short_name": "Download",
+      "url": "/download/",
+      "description": "Pre-cache for offline use or download desktop installers"
+    }
+  ],
   "icons": [
     {
       "src": "/icons/icon-192.png",

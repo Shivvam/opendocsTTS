@@ -27,9 +27,14 @@ const MODELS_DIR = path.join(process.cwd(), 'public/models');
 const WASM_DIR = path.join(process.cwd(), 'public/wasm');
 const MANIFEST_PATH = path.join(MODELS_DIR, 'manifest.json');
 
+// Only fetch the single-threaded WASM runtimes actually loaded by speech.worker.ts
+// (saves ~1.8 MB from builds, Vercel, and desktop installers).
 const WASM_FILES = [
   'tinyasr.wasm',
   'tinyasr-relaxed.wasm',
+];
+
+const UNUSED_WASM_FILES = [
   'tinyasr-mt.wasm',
   'tinyasr-mt-relaxed.wasm',
 ];
@@ -126,6 +131,14 @@ async function main() {
   for (const stale of ['tinypar.bin.gz', 'en-es-it-pt.bin.gz', 'hi-mr-ur.bin.gz', 'fr-de.bin.gz']) {
     const stalePath = path.join(MODELS_DIR, stale);
     if (fs.existsSync(stalePath)) fs.unlinkSync(stalePath);
+  }
+  // Prune unused multi-threaded WASM runtimes that speech.worker.ts does not load.
+  for (const unused of UNUSED_WASM_FILES) {
+    const unusedPath = path.join(WASM_DIR, unused);
+    if (fs.existsSync(unusedPath)) {
+      fs.unlinkSync(unusedPath);
+      console.log(`Removed unused ${path.relative(process.cwd(), unusedPath)}.`);
+    }
   }
 
   // 1. Download WASM binaries (skip if already present).
